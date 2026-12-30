@@ -15,6 +15,7 @@ use App\Models\Plot;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Referrals\ReferrerResolver;
+use App\Services\SettingsService;
 use App\Support\Reference;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -24,6 +25,7 @@ class BuybackService
     public function __construct(
         private readonly QuoteCalculator $quotes,
         private readonly ReferrerResolver $referrers,
+        private readonly SettingsService $settings,
     ) {}
 
     /**
@@ -35,9 +37,9 @@ class BuybackService
      */
     public function createOrder(User $user, Estate $estate, array $plotIds, int $tenureMonths, array $input = []): Investment
     {
-        if ($estate->checkout_mode === CheckoutMode::Interest) {
+        if ($this->settings->checkoutMode() === CheckoutMode::Interest) {
             throw new ApiException(
-                'This estate is sold through our agents. Please submit your interest instead.',
+                'Plots are currently sold through our agents. Please submit your interest instead.',
                 'checkout_mode_interest',
                 422,
             );

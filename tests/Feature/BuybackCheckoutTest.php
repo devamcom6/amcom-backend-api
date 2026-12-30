@@ -10,6 +10,7 @@ use App\Models\ServiceRequest;
 use App\Notifications\UserEvent;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class BuybackCheckoutTest extends TestCase
@@ -93,16 +94,33 @@ class BuybackCheckoutTest extends TestCase
         $this->postJson('/api/v1/buyback/orders', [])->assertStatus(422)->assertJsonValidationErrors(['estate_id', 'plot_ids', 'tenure_months']);
     }
 
-    public function test_interest_only_estate_rejects_direct_orders(): void
+    public function test_admin_checkout_mode_switches_buyback_both_ways(): void
     {
-        $estate = Estate::factory()->interestOnly()->withInventory(2)->create();
+        $order = ['estate_id' => $this->estate->id, 'plot_ids' => [$this->estate->plots()->first()->id], 'tenure_months' => 12];
+        $setMode = function (string $mode): void {
+            Sanctum::actingAs($this->superAdmin());
+            $this->putJson('/api/v1/admin/settings', ['capital_investment' => ['checkout_mode' => $mode]])->assertOk();
+            $this->getJson('/api/v1/admin/estates')->assertJsonPath('data.0.checkout_mode', $mode);
+            $this->getJson('/api/v1/estates/green-lush-estate')->assertJsonPath('data.checkout_mode', $mode);
+            $this->getJson('/api/v1/capital/plan')->assertJsonPath('data.checkout_mode', $mode);
+        };
+
+        $setMode('interest');
+        $this->actingAsUser();
+        $this->assertApiError($this->postJson('/api/v1/buyback/orders', $order), 422, 'checkout_mode_interest');
+
+        $setMode('direct');
+        $this->actingAsUser();
+        $this->postJson('/api/v1/buyback/orders', $order)->assertCreated();
+    }
+
+    public function test_setting_overrides_the_old_per_estate_mode(): void
+    {
+        $estate = Estate::factory()->interestOnly()->withInventory(1)->create();
         $this->actingAsUser();
 
-        $this->assertApiError(
-            $this->postJson('/api/v1/buyback/orders', ['estate_id' => $estate->id, 'plot_ids' => [$estate->plots()->first()->id], 'tenure_months' => 12]),
-            422,
-            'checkout_mode_interest',
-        );
+        $this->getJson("/api/v1/estates/{$estate->slug}")->assertJsonPath('data.checkout_mode', 'direct');
+        $this->postJson('/api/v1/buyback/orders', ['estate_id' => $estate->id, 'plot_ids' => [$estate->plots()->first()->id], 'tenure_months' => 12])->assertCreated();
     }
 
     public function test_visitor_can_submit_buyback_interest(): void
