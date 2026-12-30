@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\CheckoutMode;
 use App\Models\Setting;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
@@ -68,6 +69,12 @@ class SettingsService
     public function maintenanceMode(): bool
     {
         return (bool) $this->get('general.maintenance_mode', false);
+    }
+
+    /** Admin "Checkout mode": one switch for buyback and capital investment. */
+    public function checkoutMode(): CheckoutMode
+    {
+        return CheckoutMode::from($this->get('capital_investment.checkout_mode'));
     }
 
     public function listingFee(): int

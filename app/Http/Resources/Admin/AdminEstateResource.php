@@ -3,6 +3,7 @@
 namespace App\Http\Resources\Admin;
 
 use App\Models\Estate;
+use App\Services\SettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,7 +24,7 @@ class AdminEstateResource extends JsonResource
             'available_plots' => (int) ($stats['available_plots'] ?? 0),
             'reserved_plots' => (int) ($stats['reserved_plots'] ?? 0),
             'sold_plots' => (int) ($stats['sold_plots'] ?? 0),
-            'checkout_mode' => $this->checkout_mode->value,
+            'checkout_mode' => app(SettingsService::class)->checkoutMode()->value,
             'is_published' => $this->is_published,
         ];
     }
